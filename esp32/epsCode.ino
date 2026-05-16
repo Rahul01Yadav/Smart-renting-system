@@ -1,34 +1,58 @@
+// upload this code to esp
 #include <WiFi.h>
-#include <HTTPClient.h>
+#include <WebServer.h>
 
-const char* ssid = "YOUR_WIFI";
-const char* password = "YOUR_PASS";
+#define RELAY_BULB 26
+#define RELAY_VALVE 12
 
-int relay = 23;
+const char* ssid = "wifi_name";
+const char* password = "wifi_pass";
+
+WebServer server(80);
+
+
+void handleOFF() {
+  digitalWrite(RELAY_BULB, HIGH);   
+  digitalWrite(RELAY_VALVE, HIGH);  
+
+  server.send(200, "text/plain", "Power & Water OFF");
+}
+
+
+void handleON() {
+  digitalWrite(RELAY_BULB, LOW);    
+  digitalWrite(RELAY_VALVE, LOW);   
+
+  server.send(200, "text/plain", "Power & Water ON");
+}
 
 void setup() {
-  pinMode(relay, OUTPUT);
+  Serial.begin(115200);
+
+  pinMode(RELAY_BULB, OUTPUT);
+  pinMode(RELAY_VALVE, OUTPUT);
+
+
+  digitalWrite(RELAY_BULB, LOW);
+  digitalWrite(RELAY_VALVE, LOW);
 
   WiFi.begin(ssid, password);
-  while (WiFi.status() != WL_CONNECTED);
+  Serial.print("Connecting...");
+
+  while (WiFi.status() != WL_CONNECTED) {
+    delay(500);
+    Serial.print(".");
+  }
+
+  Serial.println("\nConnected!");
+  Serial.println(WiFi.localIP());
+
+  server.on("/off", handleOFF);
+  server.on("/on", handleON);
+
+  server.begin();
 }
 
 void loop() {
-  HTTPClient http;
-  http.begin("http://YOUR_IP:3000/status");
-
-  int code = http.GET();
-
-  if (code > 0) {
-    String data = http.getString();
-
-    if (data.indexOf("ON") != -1) {
-      digitalWrite(relay, HIGH);
-    } else {
-      digitalWrite(relay, LOW);
-    }
-  }
-
-  http.end();
-  delay(5000);
+  server.handleClient();
 }
